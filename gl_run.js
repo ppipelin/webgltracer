@@ -114,7 +114,12 @@ function initBuffers() {
 	gl.vertexAttribPointer(VertexLocation, 2, gl.FLOAT, false, 0, 0);
 
 	frameBuffer = gl.createFramebuffer();
-	const type = gl.getExtension('OES_texture_float') ? gl.FLOAT : gl.UNSIGNED_BYTE;
+	const floatTextureExtension = gl.getExtension("OES_texture_float");
+	const floatColorBufferExtension = gl.getExtension("WEBGL_color_buffer_float");
+
+	const type = floatTextureExtension && floatColorBufferExtension
+	? gl.FLOAT
+	: gl.UNSIGNED_BYTE;
 
 	textures = [];
 	for (let i = 0; i < 2; i++) {
@@ -122,14 +127,10 @@ function initBuffers() {
 		gl.bindTexture(gl.TEXTURE_2D, textures[i]);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, canvas.width, canvas.height, 0, gl.RGB, type, null);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, canvas.width, canvas.height, 0, gl.RGBA, type, null);
 	}
-	gl.bindTexture(gl.TEXTURE_2D, null);
-
-	objattrtex = gl.createTexture();
-	gl.bindTexture(gl.TEXTURE_2D, objattrtex);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 	gl.bindTexture(gl.TEXTURE_2D, null);
 }
 
@@ -217,6 +218,15 @@ function animate() {
 		gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuffer);
 		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, textures[1], 0);
 		gl.vertexAttribPointer(VertexLocation, 2, gl.FLOAT, false, 0, 0);
+
+		const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+
+		if (status !== gl.FRAMEBUFFER_COMPLETE) {
+		console.error("Framebuffer incomplete:", status.toString(16));
+		console.error("Float color buffer:", !!gl.getExtension("WEBGL_color_buffer_float"));
+		console.error("Float textures:", !!gl.getExtension("OES_texture_float"));
+		return;
+		}
 
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
