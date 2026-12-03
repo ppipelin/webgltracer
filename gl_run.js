@@ -207,6 +207,10 @@ function animate() {
 
 		gl.activeTexture(gl.TEXTURE1); // Attributes for objects
 		gl.bindTexture(gl.TEXTURE_2D, objattrtex);
+		if (!objattrtex) {
+			console.error("objattrtex was not created");
+			return;
+		}
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, attw, atth, 0, gl.RGB, gl.UNSIGNED_BYTE, attributes);
 		gl.uniform1i(u_attrtextureLocation, 1);
 
