@@ -1,8 +1,10 @@
 window.shaders = window.shaders || {};
-window.shaders.fs_render = /* glsl */ `precision mediump float;
+window.shaders.fs_render = /* glsl */ `#version 300 es
+precision mediump float;
 
 uniform sampler2D u_texture;
-varying vec2 v_texCoord;
+in vec2 v_texCoord;
+out vec4 outColor;
 
 const float A = 0.15; // ShoulderStrength
 const float B = 0.50; // LinearStrength
@@ -45,9 +47,8 @@ vec3 ACESFilmicToneMapping(vec3 col){
 
 void main(void)
 {
-	gl_FragColor = texture2D(u_texture, v_texCoord);
-
-	gl_FragColor.rgb = ExposureCorrect(gl_FragColor.rgb, 2.0, -0.8);
-	gl_FragColor.rgb = ACESFilmicToneMapping(gl_FragColor.rgb);
+	outColor = texture(u_texture, v_texCoord);
+	outColor.rgb = ExposureCorrect(outColor.rgb, 2.0, -0.8);
+	outColor.rgb = ACESFilmicToneMapping(outColor.rgb);
 }
 `;
