@@ -65,7 +65,9 @@ let accumulationType;
 
 function runGL() {
 	let begin = Date.now();
-	initGL();
+	if (!initGL())
+		return;
+
 	let end = Date.now();
 	document.getElementById("time").innerHTML += "Initialize WebGL: " + (end - begin).toString() + " ms<br/>";
 
@@ -98,12 +100,13 @@ function initGL() {
 
 	if (!gl) {
 		alert("Could not initialise WebGL, sorry :-(");
-		return;
+		return false;
 	}
 	gl.viewport(0, 0, canvas.width, canvas.height);
 	gl.clearColor(0.0, 0.0, 0.0, 1.0);
 	gl.disable(gl.DEPTH_TEST);
 	gl.disable(gl.BLEND);
+	return true;
 }
 
 function initBuffers() {
@@ -126,6 +129,9 @@ function initBuffers() {
 	accumulationInternalFormat = floatRenderable ? gl.RGBA16F : gl.RGBA;
 	accumulationFormat = gl.RGBA;
 	accumulationType = floatRenderable ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+	if (!floatRenderable && message) {
+		message.innerText += "Floating-point framebuffer unavailable; using RGBA8 accumulation.\n";
+	}
 
 	textures = [];
 	for (let i = 0; i < 2; i++) {
@@ -138,6 +144,17 @@ function initBuffers() {
 		gl.texImage2D(gl.TEXTURE_2D, 0, accumulationInternalFormat, canvas.width, canvas.height, 0, accumulationFormat, accumulationType, null);
 	}
 	gl.bindTexture(gl.TEXTURE_2D, null);
+
+	gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuffer);
+	gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, textures[1], 0);
+	const framebufferStatus = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+	if (framebufferStatus !== gl.FRAMEBUFFER_COMPLETE) {
+		const statusName = Object.keys(gl).find(key => gl[key] === framebufferStatus) || framebufferStatus;
+		const errorMessage = "Accumulation framebuffer is incomplete: " + statusName;
+		if (message) message.innerText += errorMessage + "\n";
+		console.error(errorMessage);
+	}
+	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 	gl.bindVertexArray(null);
 
 	objattrtex = gl.createTexture();
@@ -301,16 +318,16 @@ function rotationMatrix(axis, angle) {
 	axis[0] = axis[0] / ratio;
 	axis[1] = axis[1] / ratio;
 	axis[2] = axis[2] / ratio;
-	s = Math.sin(angle / 180 * Math.PI);
-	c = Math.cos(angle / 180 * Math.PI);
-	oc = 1.0 - c;
+	const s = Math.sin(angle / 180 * Math.PI);
+	const c = Math.cos(angle / 180 * Math.PI);
+	const oc = 1.0 - c;
 	return glMatrix.mat3.fromValues(oc * axis[0] * axis[0] + c, oc * axis[0] * axis[1] - axis[2] * s, oc * axis[2] * axis[0] + axis[1] * s,
 		oc * axis[0] * axis[1] + axis[2] * s, oc * axis[1] * axis[1] + c, oc * axis[1] * axis[2] - axis[0] * s,
 		oc * axis[2] * axis[0] - axis[1] * s, oc * axis[1] * axis[2] + axis[0] * s, oc * axis[2] * axis[2] + c);
 }
 
 function addCube(datas, position, scale = 1, axis = glMatrix.vec3.fromValues(0, 0, 1), angle = 0, obj_bsdf_number = 0, obj_albedo = glMatrix.vec3.fromValues(1, 1, 1), obj_emissive = glMatrix.vec3.fromValues(0, 0, 0), obj_eta = 1.0, obj_shininess = 0) {
-	shift = glMatrix.vec3.create();
+	const shift = glMatrix.vec3.create();
 
 	// Left
 	glMatrix.vec3.add(shift, glMatrix.vec3.fromValues(0, scale / 2, 0), position);
@@ -335,18 +352,18 @@ function addCube(datas, position, scale = 1, axis = glMatrix.vec3.fromValues(0, 
 }
 
 function addQuad(datas, position, scale = glMatrix.vec2.fromValues(1, 1), axis = glMatrix.vec3.fromValues(0, 0, 1), angle = 0, obj_bsdf_number = 0, obj_albedo = glMatrix.vec3.fromValues(1, 1, 1), obj_emissive = glMatrix.vec3.fromValues(0, 0, 0), obj_eta = 1.0, obj_shininess = 0) {
-	R = rotationMatrix(axis, angle);
+	const R = rotationMatrix(axis, angle);
 
-	fl = glMatrix.vec3.create();
+	const fl = glMatrix.vec3.create();
 	glMatrix.vec3.transformMat3(fl, glMatrix.vec3.fromValues(-0.5 * scale[0], -0.5 * scale[1], 0), R);
 	glMatrix.vec3.add(fl, fl, position);
-	fr = glMatrix.vec3.create();
+	const fr = glMatrix.vec3.create();
 	glMatrix.vec3.transformMat3(fr, glMatrix.vec3.fromValues(-0.5 * scale[0], 0.5 * scale[1], 0), R);
 	glMatrix.vec3.add(fr, fr, position);
-	bl = glMatrix.vec3.create();
+	const bl = glMatrix.vec3.create();
 	glMatrix.vec3.transformMat3(bl, glMatrix.vec3.fromValues(0.5 * scale[0], -0.5 * scale[1], 0), R);
 	glMatrix.vec3.add(bl, bl, position);
-	br = glMatrix.vec3.create();
+	const br = glMatrix.vec3.create();
 	glMatrix.vec3.transformMat3(br, glMatrix.vec3.fromValues(0.5 * scale[0], 0.5 * scale[1], 0), R);
 	glMatrix.vec3.add(br, br, position);
 	datas.push({
@@ -485,15 +502,14 @@ function initDefaultScene() {
 		0.0
 	);
 
-	eta0 = 1.000293; // Air
-	eta1 = 1.33; // Water
-	eta2 = 1.52; // Glass
-	eta3 = 2.417; // Diamond
-	eta4 = 3.45; // Silicon
-	// eta4 = 10.0;
+	const eta0 = 1.000293; // Air
+	const eta1 = 1.33; // Water
+	const eta2 = 1.52; // Glass
+	const eta3 = 2.417; // Diamond
+	const eta4 = 3.45; // Silicon
 
-	s = 2;
-	h = 1.5;
+	const s = 2;
+	const h = 1.5;
 	DefaultDatas.push({
 		obj_type: 0,
 		obj_textureType: 0,
@@ -774,6 +790,16 @@ function resize(width, height) {
 
 	gl.bindTexture(gl.TEXTURE_2D, null);
 	u_iterations = 0;
+
+	gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuffer);
+	gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, textures[1], 0);
+	const framebufferStatus = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+	if (framebufferStatus !== gl.FRAMEBUFFER_COMPLETE) {
+		const errorMessage = "Accumulation framebuffer is incomplete after resize: " + framebufferStatus;
+		if (message) message.innerText += errorMessage + "\n";
+		console.error(errorMessage);
+	}
+	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
 
 // INTERACTION
