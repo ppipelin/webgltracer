@@ -56,6 +56,11 @@ let u_scene = 0;
 let Datas = [];
 let DefaultDatas = [];
 
+let vertexArray;
+let accumulationInternalFormat;
+let accumulationFormat;
+let accumulationType;
+
 ///////////////////////////////////////////////////////////////////////////
 
 function runGL() {
@@ -65,8 +70,8 @@ function runGL() {
 	document.getElementById("time").innerHTML += "Initialize WebGL: " + (end - begin).toString() + " ms<br/>";
 
 	begin = end;
-	initializeShader();
 	initBuffers();
+	initializeShader();
 
 	end = Date.now();
 	document.getElementById("time").innerHTML += "Initialize Shader: " + (end - begin).toString() + " ms<br/>";
@@ -97,10 +102,14 @@ function initGL() {
 	}
 	gl.viewport(0, 0, canvas.width, canvas.height);
 	gl.clearColor(0.0, 0.0, 0.0, 1.0);
-	gl.enable(gl.DEPTH_TEST);
+	gl.disable(gl.DEPTH_TEST);
+	gl.disable(gl.BLEND);
 }
 
 function initBuffers() {
+	vertexArray = gl.createVertexArray();
+	gl.bindVertexArray(vertexArray);
+
 	vertexPositionBuffer = gl.createBuffer();
 	gl.bindBuffer(gl.ARRAY_BUFFER, vertexPositionBuffer);
 	const vertices = [
@@ -111,10 +120,12 @@ function initBuffers() {
 	];
 
 	gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.STATIC_DRAW);
-	gl.vertexAttribPointer(VertexLocation, 2, gl.FLOAT, false, 0, 0);
 
 	frameBuffer = gl.createFramebuffer();
-	const type = gl.getExtension('OES_texture_float') ? gl.FLOAT : gl.UNSIGNED_BYTE;
+	const floatRenderable = gl.getExtension('EXT_color_buffer_float');
+	accumulationInternalFormat = floatRenderable ? gl.RGBA16F : gl.RGBA;
+	accumulationFormat = gl.RGBA;
+	accumulationType = floatRenderable ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
 
 	textures = [];
 	for (let i = 0; i < 2; i++) {
@@ -122,9 +133,12 @@ function initBuffers() {
 		gl.bindTexture(gl.TEXTURE_2D, textures[i]);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, canvas.width, canvas.height, 0, gl.RGB, type, null);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		gl.texImage2D(gl.TEXTURE_2D, 0, accumulationInternalFormat, canvas.width, canvas.height, 0, accumulationFormat, accumulationType, null);
 	}
 	gl.bindTexture(gl.TEXTURE_2D, null);
+	gl.bindVertexArray(null);
 
 	objattrtex = gl.createTexture();
 	gl.bindTexture(gl.TEXTURE_2D, objattrtex);
@@ -137,22 +151,27 @@ function initializeShader() {
 	// Create render shader
 	const renderVs = window.shaders.vs_render;
 	const renderFs = window.shaders.fs_render;
-
 	renderProgram = createProgram(gl, renderVs, renderFs, message);
-	renderVertexAttribute = gl.getAttribLocation(renderProgram, 'i_vertex');
-	gl.enableVertexAttribArray(renderVertexAttribute);
-
-	u_textureLocationc = gl.getUniformLocation(renderProgram, "u_texture");
 
 	// Create path tracer shader
 	const vs = window.shaders.vs_pathTracer;
 	const fs = window.shaders.fs_pathTracer;
-
 	shaderProgram = createProgram(gl, vs, fs, message);
 
 	// Vertex Shader
+	gl.bindVertexArray(vertexArray);
+	gl.bindBuffer(gl.ARRAY_BUFFER, vertexPositionBuffer);
+
+	gl.useProgram(renderProgram);
+	renderVertexAttribute = gl.getAttribLocation(renderProgram, 'i_vertex');
+	gl.enableVertexAttribArray(renderVertexAttribute);
+	gl.vertexAttribPointer(renderVertexAttribute, 2, gl.FLOAT, false, 0, 0);
+	u_textureLocationc = gl.getUniformLocation(renderProgram, "u_texture");
+
+	gl.useProgram(shaderProgram);
 	VertexLocation = gl.getAttribLocation(shaderProgram, "i_vertex");
 	gl.enableVertexAttribArray(VertexLocation);
+	gl.vertexAttribPointer(VertexLocation, 2, gl.FLOAT, false, 0, 0);
 
 	// Fragment Shader
 	u_timeLocation = gl.getUniformLocation(shaderProgram, "u_time");
@@ -171,6 +190,8 @@ function initializeShader() {
 	// Move
 	u_mouseLocation = gl.getUniformLocation(shaderProgram, "u_mouse");
 	u_keyboardLocation = gl.getUniformLocation(shaderProgram, "u_keyboard");
+
+	gl.bindVertexArray(null);
 }
 
 function animate() {
@@ -180,9 +201,9 @@ function animate() {
 	if (!pause || u_iterations === 0) {
 		///////////////////////////////////////////////////////////////////////////
 		// Render
+		gl.bindVertexArray(vertexArray);
 		gl.useProgram(shaderProgram);
-
-		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+		gl.clear(gl.COLOR_BUFFER_BIT);
 
 		gl.uniform1f(u_timeLocation, u_time);
 		gl.uniform1i(u_itrLocation, u_iterations);
@@ -734,10 +755,7 @@ function defaultScene() {
 function resize(width, height) {
 	canvas.width = width;
 	canvas.height = height;
-
 	gl.viewport(0, 0, canvas.width, canvas.height);
-
-	const type = gl.getExtension('OES_texture_float') ? gl.FLOAT : gl.UNSIGNED_BYTE;
 
 	gl.activeTexture(gl.TEXTURE0);
 	gl.bindTexture(gl.TEXTURE_2D, textures[0]);
@@ -745,17 +763,16 @@ function resize(width, height) {
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-	gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, canvas.width, canvas.height, 0, gl.RGB, type, null);
+	gl.texImage2D(gl.TEXTURE_2D, 0, accumulationInternalFormat, canvas.width, canvas.height, 0, accumulationFormat, accumulationType, null);
 
 	gl.bindTexture(gl.TEXTURE_2D, textures[1]);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-	gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, canvas.width, canvas.height, 0, gl.RGB, type, null);
+	gl.texImage2D(gl.TEXTURE_2D, 0, accumulationInternalFormat, canvas.width, canvas.height, 0, accumulationFormat, accumulationType, null);
 
 	gl.bindTexture(gl.TEXTURE_2D, null);
-
 	u_iterations = 0;
 }
 

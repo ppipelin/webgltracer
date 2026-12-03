@@ -1,7 +1,9 @@
 window.shaders = window.shaders || {};
-window.shaders.vs_pathTracer = /* glsl */ `attribute vec2 i_vertex;
+window.shaders.vs_pathTracer = /* glsl */ `#version 300 es
+precision highp float;
 
-varying vec2 v_uv;
+in vec2 i_vertex;
+out vec2 v_uv;
 
 void main() {
 	gl_Position = vec4(i_vertex, 0.0, 1.0);

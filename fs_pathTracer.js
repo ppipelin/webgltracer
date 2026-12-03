@@ -1,11 +1,14 @@
 window.shaders = window.shaders || {};
-window.shaders.fs_pathTracer = /* glsl */ `precision lowp float;
+window.shaders.fs_pathTracer = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
 
-#ifdef GL_FRAGMENT_PRECISION_HIGH
-	precision highp float;
-#else
-	precision mediump float;
+#ifndef GL_FRAGMENT_PRECISION_HIGH
+	precision lowp float;
 #endif
+
+in vec2 v_uv;
+out vec4 outColor;
 
 uniform highp float u_time;
 uniform int u_objnums;
@@ -29,8 +32,6 @@ uniform int u_scene;
 
 const int MAX_OBJ_NUM = 256;
 
-varying vec2 v_uv;
-
 // VARIABLES
 
 #define UP vec3(0,0,1)
@@ -51,8 +52,7 @@ const float rotation_speed = 0.1;
 // Rendering parameters
 #define MAX_DEPTH 8
 #define SPPPF 2
-// const float epsilon = 0.005; // OLD
-const float epsilon = 0.0001;
+const float epsilon = 0.001;
 
 // END_VARIABLES
 
@@ -292,13 +292,13 @@ bool raySceneIntersection(in Ray ray, inout Intersection inter){
 
 		float fix = float(i);
 		float fiy = 0.0;
-		int type = int(texture2D(u_attrtexture, vec2((7.0 * fix)/attw,fiy/atth)).r);
+		int type = int(texture(u_attrtexture, vec2((7.0 * fix)/attw,fiy/atth)).r);
 
 		const Material dummy_mat = Material(vec3(0), vec3(0), 0.0, 0, 0.0);
 		if (type == 0)
 		{
-			vec3 position = 20.0 * (texture2D(u_attrtexture, vec2((7.0 * fix + 1.0)/attw,fiy/atth)).rgb - 0.5);
-			float radius = 5.0 * (texture2D(u_attrtexture, vec2((7.0 * fix + 2.0)/attw,fiy/atth)).r); // radius is encoded differently to enhance precision
+			vec3 position = 20.0 * (texture(u_attrtexture, vec2((7.0 * fix + 1.0)/attw,fiy/atth)).rgb - 0.5);
+			float radius = 5.0 * (texture(u_attrtexture, vec2((7.0 * fix + 2.0)/attw,fiy/atth)).r); // radius is encoded differently to enhance precision
 			Sphere tmp = Sphere(position, radius, radius*radius, dummy_mat);
 			if (raySphereIntersection(ray, tmp, inter, i) && inter.ptr == i)
 			{
@@ -307,9 +307,9 @@ bool raySceneIntersection(in Ray ray, inout Intersection inter){
 		}
 		else if (type == 1)
 		{
-			vec3 v1 = 20.0 * (texture2D(u_attrtexture, vec2((7.0 * fix + 1.0)/attw,fiy/atth)).rgb - 0.5);
-			vec3 v2 = 20.0 * (texture2D(u_attrtexture, vec2((7.0 * fix + 2.0)/attw,fiy/atth)).rgb - 0.5);
-			vec3 v3 = 20.0 * (texture2D(u_attrtexture, vec2((7.0 * fix + 3.0)/attw,fiy/atth)).rgb - 0.5);
+			vec3 v1 = 20.0 * (texture(u_attrtexture, vec2((7.0 * fix + 1.0)/attw,fiy/atth)).rgb - 0.5);
+			vec3 v2 = 20.0 * (texture(u_attrtexture, vec2((7.0 * fix + 2.0)/attw,fiy/atth)).rgb - 0.5);
+			vec3 v3 = 20.0 * (texture(u_attrtexture, vec2((7.0 * fix + 3.0)/attw,fiy/atth)).rgb - 0.5);
 			Triangle tmp = Triangle(v1, v2, v3, dummy_mat);
 			if (rayTriangleIntersection(ray, tmp, inter, i) && inter.ptr == i)
 			{
@@ -322,11 +322,11 @@ bool raySceneIntersection(in Ray ray, inout Intersection inter){
 	{
 		float fix = float(inter_selected);
 		float fiy = 0.0;
-		vec3 albedo = texture2D(u_attrtexture, vec2((7.0 * fix + 4.0)/attw,fiy/atth)).rgb;
-		vec3 emissive = texture2D(u_attrtexture, vec2((7.0 * fix + 5.0)/attw,fiy/atth)).rgb * 10.0;
-		float eta = texture2D(u_attrtexture, vec2((7.0 * fix + 6.0)/attw,fiy/atth)).r * 10.0;
-		float shininess = texture2D(u_attrtexture, vec2((7.0 * fix + 6.0)/attw,fiy/atth)).g;
-		int bsdf_number = int(texture2D(u_attrtexture, vec2((7.0 * fix)/attw,fiy/atth)).b * 3.0);
+		vec3 albedo = texture(u_attrtexture, vec2((7.0 * fix + 4.0)/attw,fiy/atth)).rgb;
+		vec3 emissive = texture(u_attrtexture, vec2((7.0 * fix + 5.0)/attw,fiy/atth)).rgb * 10.0;
+		float eta = texture(u_attrtexture, vec2((7.0 * fix + 6.0)/attw,fiy/atth)).r * 10.0;
+		float shininess = texture(u_attrtexture, vec2((7.0 * fix + 6.0)/attw,fiy/atth)).g;
+		int bsdf_number = int(texture(u_attrtexture, vec2((7.0 * fix)/attw,fiy/atth)).b * 3.0);
 		inter.material = Material(albedo, emissive, shininess, bsdf_number, eta);
 	}
 	return inter.hit;
@@ -766,30 +766,30 @@ vec3 sampleOneLight(in Intersection inter){
 			break;
 		float fix = float(i);
 		float fiy = 0.0;
-		vec3 emissive = texture2D(u_attrtexture, vec2((7.0 * fix + 5.0)/attw,fiy/atth)).rgb * 10.0;
+		vec3 emissive = texture(u_attrtexture, vec2((7.0 * fix + 5.0)/attw,fiy/atth)).rgb * 10.0;
 
 		if (isBlack(emissive))
 			continue;
 		else if(cnt++ != selected)
 			continue;
 
-		int type = int(texture2D(u_attrtexture, vec2((7.0 * fix)/attw,fiy/atth)).r);
+		int type = int(texture(u_attrtexture, vec2((7.0 * fix)/attw,fiy/atth)).r);
 
 		const Material material = Material(vec3(0), vec3(0), 0.0, 0, 0.0);
 
 		if (type == 0)
 		{
-			vec3 position = 20.0 * (texture2D(u_attrtexture, vec2((7.0 * fix + 1.0)/attw,fiy/atth)).rgb - 0.5);
-			float radius = 5.0 * (texture2D(u_attrtexture, vec2((7.0 * fix + 2.0)/attw,fiy/atth)).r); // radius is encoded differently to enhance precision
+			vec3 position = 20.0 * (texture(u_attrtexture, vec2((7.0 * fix + 1.0)/attw,fiy/atth)).rgb - 0.5);
+			float radius = 5.0 * (texture(u_attrtexture, vec2((7.0 * fix + 2.0)/attw,fiy/atth)).r); // radius is encoded differently to enhance precision
 			Sphere tmp = Sphere(position, radius, radius*radius, material);
 			sampleSphereSA(inter.point, tmp, sls); // pdf in Solid Angle
 			return float(u_lights) * estimateDirect(inter, sls, emissive, false);
 		}
 		else if (type == 1)
 		{
-			vec3 v1 = 20.0 * (texture2D(u_attrtexture, vec2((7.0 * fix + 1.0)/attw,fiy/atth)).rgb - 0.5);
-			vec3 v2 = 20.0 * (texture2D(u_attrtexture, vec2((7.0 * fix + 2.0)/attw,fiy/atth)).rgb - 0.5);
-			vec3 v3 = 20.0 * (texture2D(u_attrtexture, vec2((7.0 * fix + 3.0)/attw,fiy/atth)).rgb - 0.5);
+			vec3 v1 = 20.0 * (texture(u_attrtexture, vec2((7.0 * fix + 1.0)/attw,fiy/atth)).rgb - 0.5);
+			vec3 v2 = 20.0 * (texture(u_attrtexture, vec2((7.0 * fix + 2.0)/attw,fiy/atth)).rgb - 0.5);
+			vec3 v3 = 20.0 * (texture(u_attrtexture, vec2((7.0 * fix + 3.0)/attw,fiy/atth)).rgb - 0.5);
 			Triangle tmp = Triangle(v1, v2, v3, material);
 
 			sampleTriangleArea(inter.point, tmp, sls); // pdf in Area converted to SA
@@ -817,12 +817,12 @@ vec3 traceNormals(in Ray ray, bool xray) {
 		}
 		vec3 color_tex;
 		if(u_iterations > 0)
-			color_tex = texture2D(u_texture, vec2(gl_FragCoord.x / u_texsize.r, gl_FragCoord.y / u_texsize.g)).rgb; // previous frame
+			color_tex = texture(u_texture, vec2(gl_FragCoord.x / u_texsize.r, gl_FragCoord.y / u_texsize.g)).rgb; // previous frame
 		res = color_tex;
 		if(isColor(color_total))
 			res = (color_tex * float(u_iterations) + color_total) / (float(u_iterations) + 1.0);
 	} else
-		res = texture2D(u_texture, vec2(gl_FragCoord.x / u_texsize.r, gl_FragCoord.y / u_texsize.g)).rgb; // previous frame
+		res = texture(u_texture, vec2(gl_FragCoord.x / u_texsize.r, gl_FragCoord.y / u_texsize.g)).rgb; // previous frame
 	return res;
 }
 
@@ -848,13 +848,13 @@ vec3 traceRay(in Ray ray, bool shadow) {
 
 			vec3 color_tex;
 			if(u_iterations > 0)
-				color_tex = texture2D(u_texture, vec2(gl_FragCoord.x / u_texsize.r, gl_FragCoord.y / u_texsize.g)).rgb; // previous frame
+				color_tex = texture(u_texture, vec2(gl_FragCoord.x / u_texsize.r, gl_FragCoord.y / u_texsize.g)).rgb; // previous frame
 			res = color_tex;
 			if(isColor(color_total))
 				res = (color_tex * float(u_iterations) + color_total) / (float(u_iterations) + 1.0);
 		}
 	} else
-		res = texture2D(u_texture, vec2(gl_FragCoord.x / u_texsize.r, gl_FragCoord.y / u_texsize.g)).rgb; // previous frame
+		res = texture(u_texture, vec2(gl_FragCoord.x / u_texsize.r, gl_FragCoord.y / u_texsize.g)).rgb; // previous frame
 
 	return res;
 }
@@ -916,12 +916,12 @@ vec3 tracePath(in Ray ray, bool naive, bool lastLight) {
 		}
 		vec3 color_tex;
 		if(u_iterations > 0)
-			color_tex = texture2D(u_texture, vec2(gl_FragCoord.x / u_texsize.r, gl_FragCoord.y / u_texsize.g)).rgb; // previous frame
+			color_tex = texture(u_texture, vec2(gl_FragCoord.x / u_texsize.r, gl_FragCoord.y / u_texsize.g)).rgb; // previous frame
 		res = color_tex;
 		if(isColor(color_total))
 			res = (color_tex * float(u_iterations) + color_total) / (float(u_iterations) + 1.0);
 	} else {
-		res = texture2D(u_texture, vec2(gl_FragCoord.x / u_texsize.r, gl_FragCoord.y / u_texsize.g)).rgb; // Static image
+		res = texture(u_texture, vec2(gl_FragCoord.x / u_texsize.r, gl_FragCoord.y / u_texsize.g)).rgb; // Static image
 	}
 	return res;
 }
@@ -984,5 +984,5 @@ void main() {
 	}
 
 	color /= float(SPPPF);
-	gl_FragColor = vec4(color, 1.0);
+	outColor = vec4(color, 1.0);
 }`;
