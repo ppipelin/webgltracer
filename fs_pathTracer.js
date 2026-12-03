@@ -134,6 +134,22 @@ bool isNan(float val)
 	return (val <= 0.0 || 0.0 <= val) ? false : true;
 }
 
+bool isNan(vec3 x) {
+    return isNan(x.x) ||
+           isNan(x.y) ||
+           isNan(x.z);
+}
+
+bool isFinite(float x) {
+    return x == x && abs(x) < 1e20;
+}
+
+bool isFinite(vec3 x) {
+    return isFinite(x.x) &&
+           isFinite(x.y) &&
+           isFinite(x.z);
+}
+
 void swap(inout float a, inout float b) {
 	float tmp = a;
 	a = b;
@@ -373,14 +389,19 @@ highp vec3 rand3() {
 }
 
 vec3 sample_cosine(in Intersection inter, inout float pdf, inout vec3 new_dir_local) {
-	highp float phi = rand1() * 2.0 * PI;
+	highp float phi = rand1() * TWO_PI;
 	highp float theta = acos(sqrt(1.0 - rand1()));
-	float sintheta = sin(theta);
-	float costheta = abs(cos(theta));
-	new_dir_local = vec3(sintheta * cos(phi), sintheta * sin(phi), costheta);
 
-	if(!sameHemisphere(inter.normal, new_dir_local))
-		new_dir_local *= -1.0;
+	float sintheta = sin(theta);
+	float costheta = cos(theta);
+
+	// The local normal is the Y axis.
+	new_dir_local = vec3(
+		sintheta * cos(phi),
+		costheta,
+		sintheta * sin(phi)
+	);
+
 	pdf = costheta / PI;
 	return inter.material.albedo / PI;
 }
@@ -391,8 +412,9 @@ vec3 sample_mirror(in Intersection inter, inout float pdf, inout vec3 new_dir_lo
 	if(!sameHemisphere(inter.normal, new_dir_local))
 		new_dir_local *= -1.0;
 
-	float acostheta = abs(normalize(new_dir_local.z));
-	return inter.material.albedo / acostheta;
+	float acostheta = abs(dot(normalize(new_dir_local), inter.normal));
+
+	return inter.material.albedo / max(acostheta, epsilon);
 }
 
 // See https://pbr-book.org/3ed-2018/Reflection_Models/Specular_Reflection_and_Transmission
@@ -481,10 +503,16 @@ vec3 worldToLocal(in vec3 normal , vec3 dir) {
 }
 
 // not sure about this trick
-vec3 localToWorld(vec3 dir) {
-	return worldToLocal(vec3(0,1,0), dir);
-}
+vec3 localToWorld(vec3 normal, vec3 dir) {
+	vec3 Nt, Nb;
+	createCoordinateSystem(normal, Nt, Nb);
 
+	return normalize(
+		dir.x * Nb +
+		dir.y * normal +
+		dir.z * Nt
+	);
+}
 // wvl in nm
 // http://www.physics.sfasu.edu/astro/color/spectra.html
 vec3 wvl_to_rgb(float wvl)
@@ -546,13 +574,18 @@ vec3 wvl_to_rgb(float wvl)
 }
 
 vec3 sample_BSDF(in Intersection inter, inout DirectionSample ds){
+
+	ds.pdf = 0.0;
+	ds.direction = vec3(0.0);
+
+	vec3 new_dir_local = vec3(0.0);
+	vec3 f = vec3(0.0);
+
 	vec3 old_dir_world = normalize(-inter.ray.direction);
 	vec2 old_dir_world_spherical = cartesianToSpherical(old_dir_world);
 
 	vec3 old_dir_local = worldToLocal(inter.normal, old_dir_world);
 	vec2 old_dir_local_spherical = cartesianToSpherical(old_dir_local);
-
-	vec3 new_dir_local, f;
 
 	if(inter.material.bsdf_number == 0)
 		f = sample_cosine(inter, ds.pdf, new_dir_local);
@@ -574,8 +607,14 @@ vec3 sample_BSDF(in Intersection inter, inout DirectionSample ds){
 	}
 	if (ds.pdf == 0.0) return vec3(0);
 
-	vec3 new_dir_world = localToWorld(new_dir_local);
-	// new_dir_world = new_dir_local;
+	vec3 new_dir_world;
+
+	if (inter.material.bsdf_number == 0) {
+		new_dir_world = localToWorld(inter.normal, new_dir_local);
+	} else {
+		// Mirror and Fresnel samplers already return world-space directions.
+		new_dir_world = normalize(new_dir_local);
+	}
 
 	ds.direction = new_dir_world;
 	return f;
@@ -595,6 +634,12 @@ void sampleTriangleArea(vec3 viewer, in Triangle tri, inout SurfaceLightSample s
 	// 	tri.v1.x * (tri.v2.y - tri.v0.y)+
 	// 	tri.v2.x * (tri.v0.y - tri.v1.y));
 	float tri_area = length(0.5 * cross(tri.v1 - tri.v0, tri.v2 - tri.v0));
+
+	if (tri_area <= epsilon) {
+		sls.pdf = 0.0;
+		return;
+	}
+
 	sls.point = b.x * tri.v0 + b.y * tri.v1 + (1.0 - b.x - b.y) * tri.v2;
 	sls.normal = normalize(vec3(cross(tri.v1 - tri.v0, tri.v2 - tri.v0)));
 	sls.pdf = 1.0 / tri_area;
@@ -605,12 +650,17 @@ void sampleSphereSA(vec3 viewer, in Sphere sphere, inout SurfaceLightSample sls)
 	// get costheta and phi
 	vec3 main_direction = (viewer - sphere.position);
 	float d = length(main_direction);
-	main_direction /= d;
 	float d2 = d*d;
-	float sinthetamax = sphere.radius / d;
 
-	// float thetamax = asin(sinthetamax);
-	float costhetamax = sqrt(1.0 - sinthetamax * sinthetamax); //cos(thetamax);
+	if (d <= sphere.radius + epsilon || sphere.radius <= epsilon) {
+		sls.pdf = 0.0;
+		return;
+	}
+
+	main_direction /= d;
+
+	float sinthetamax = clamp(sphere.radius / d, 0.0, 1.0);
+	float costhetamax = sqrt(max(0.0, 1.0 - sinthetamax * sinthetamax));
 
 	highp float costheta = 1.0 - rand1() * (1.0 - costhetamax);
 
@@ -625,7 +675,8 @@ void sampleSphereSA(vec3 viewer, in Sphere sphere, inout SurfaceLightSample sls)
 	float cosalpha = float(D_positive) * (sintheta2 / sinthetamax + costheta * sqrt(abs(D)))
 					+ float(!D_positive) * sinthetamax;
 
-	float sinalpha = sin(acos(cosalpha)); //sqrt(1.0 - cosalpha * cosalpha);
+	cosalpha = clamp(cosalpha, -1.0, 1.0);
+	float sinalpha = sqrt(max(0.0, 1.0 - cosalpha * cosalpha));
 
 	vec3 direction = vec3(sinalpha * cos(phi), sinalpha * sin(phi), cosalpha);
 	if(abs(main_direction.z) > (1.0 - epsilon)){
@@ -643,9 +694,31 @@ void sampleSphereSA(vec3 viewer, in Sphere sphere, inout SurfaceLightSample sls)
 }
 
 vec3 estimateDirect(in Intersection inter, in SurfaceLightSample sls, in vec3 Le, in bool from_area_to_SA) {
-	float pdf_light = sls.pdf;// / float(u_lights); // dividing because using sampleOneLight
+	if (!isFinite(sls.pdf) || sls.pdf <= 0.0)
+    return vec3(0.0);
+
 	vec3 pointToSample = sls.point - inter.point;
-	vec3 pointToSample_normalized = normalize(pointToSample);
+
+	float dist = length(pointToSample);
+
+	if (dist <= epsilon || sls.pdf <= 0.0)
+			return vec3(0.0);
+
+	vec3 pointToSample_normalized = pointToSample / dist;
+
+	float pdf_light = sls.pdf;
+
+	if (from_area_to_SA) {
+		float cosl = abs(dot(sls.normal, -pointToSample_normalized));
+
+		if (cosl <= epsilon)
+			return vec3(0.0);
+
+		pdf_light *= (dist * dist) / cosl;
+	}
+
+	if (isNan(pdf_light) || pdf_light <= 0.0 || pdf_light >= 1e20)
+			return vec3(0.0);
 
 	if(!isNan(pdf_light) && pdf_light != 0.0 && !isNan(Le[0]) && !isNan(Le[1]) && !isNan(Le[2]) && !isBlack(Le)) {
 		vec3 bsdf = inter.material.albedo * BSDF(inter.material, cartesianToSpherical(-inter.ray.direction), cartesianToSpherical(pointToSample));
@@ -678,7 +751,13 @@ vec3 sampleOneLight(in Intersection inter){
 	float atth = u_attrtexsize.g;
 
 	// Select
+	if (u_lights <= 0)
+		return vec3(0.0);
+
 	int selected = int(rand1() * float(u_lights));
+
+	if (selected >= u_lights)
+		selected = u_lights - 1;
 
 	// Find
 	int cnt = 0; // Counter for selecting ith light
@@ -719,11 +798,13 @@ vec3 sampleOneLight(in Intersection inter){
 	}
 	// return Li_all / float(scene.nbLights);
 	// return Li_all * float(scene.nbLights);
+
+	return vec3(0.0);
 }
 
 vec3 traceNormals(in Ray ray, bool xray) {
-	vec3 res = vec3(0);
-	vec3 color_total;
+	vec3 res = vec3(0.0);
+	vec3 color_total = vec3(0.0);
 	if(u_iterations <= 0) {
 		Intersection inter;
 		inter = inter_dummy(ray);
@@ -737,16 +818,17 @@ vec3 traceNormals(in Ray ray, bool xray) {
 		vec3 color_tex;
 		if(u_iterations > 0)
 			color_tex = texture2D(u_texture, vec2(gl_FragCoord.x / u_texsize.r, gl_FragCoord.y / u_texsize.g)).rgb; // previous frame
+		res = color_tex;
 		if(isColor(color_total))
-			res += (color_tex * float(u_iterations) + color_total) / (float(u_iterations) + 1.0);
+			res = (color_tex * float(u_iterations) + color_total) / (float(u_iterations) + 1.0);
 	} else
 		res = texture2D(u_texture, vec2(gl_FragCoord.x / u_texsize.r, gl_FragCoord.y / u_texsize.g)).rgb; // previous frame
 	return res;
 }
 
 vec3 traceRay(in Ray ray, bool shadow) {
-	vec3 res = vec3(0);
-	vec3 color_total;
+	vec3 res = vec3(0.0);
+	vec3 color_total = vec3(0.0);
 	if(u_iterations <= PATHS_NB) {
 		Intersection inter;
 		inter = inter_dummy(ray);
@@ -767,8 +849,9 @@ vec3 traceRay(in Ray ray, bool shadow) {
 			vec3 color_tex;
 			if(u_iterations > 0)
 				color_tex = texture2D(u_texture, vec2(gl_FragCoord.x / u_texsize.r, gl_FragCoord.y / u_texsize.g)).rgb; // previous frame
+			res = color_tex;
 			if(isColor(color_total))
-				res += (color_tex * float(u_iterations) + color_total) / (float(u_iterations) + 1.0);
+				res = (color_tex * float(u_iterations) + color_total) / (float(u_iterations) + 1.0);
 		}
 	} else
 		res = texture2D(u_texture, vec2(gl_FragCoord.x / u_texsize.r, gl_FragCoord.y / u_texsize.g)).rgb; // previous frame
@@ -780,7 +863,9 @@ vec3 tracePath(in Ray ray, bool naive, bool lastLight) {
 	// res is pixel color
 	// color_total is computed color (needs to be scaled based on u_iterations)
 	// beta is propagating color
-	vec3 res, color_total, beta = vec3(1);
+	vec3 res = vec3(0.0);
+	vec3 color_total = vec3(0.0);
+	vec3 beta = vec3(1.0);
 	bool spec_current = false;
 	DirectionSample ds;
 	ds.pdf = 1.0;
@@ -793,10 +878,18 @@ vec3 tracePath(in Ray ray, bool naive, bool lastLight) {
 			if(raySceneIntersection(ray, inter)) {
 				// Emissive material
 				if(isEmissive(inter.material)) {
-					if(depth == 0 || naive || spec_current) {
-						color_total += beta * inter.material.emissive; // lights do not have albedo // TODO: study different kind of lights
-					} else if(lastLight && depth < MAX_DEPTH-1) {
-						color_total += beta * inter.material.emissive;
+					bool emissive_hit = isEmissive(inter.material);
+
+					if (emissive_hit) {
+							if (naive || lastLight || depth == 0 || spec_current) {
+									color_total += beta * inter.material.emissive;
+							}
+
+							break;
+					}
+
+					if (!naive && (!lastLight || depth == MAX_DEPTH - 1)) {
+							color_total += beta * sampleOneLight(inter);
 					}
 				}
 				if(!naive && (!lastLight || lastLight && depth == MAX_DEPTH-1)) {
@@ -806,10 +899,13 @@ vec3 tracePath(in Ray ray, bool naive, bool lastLight) {
 
 				// Surface sampling for next bounce
 				vec3 f = sample_BSDF(inter, ds);
-				if (isBlack(f) || ds.pdf == 0.0 || isNan(ds.pdf)) break;
+				if (isBlack(f) || !isFinite(f) || !isFinite(ds.pdf) || ds.pdf <= 0.0) break;
 
 				float acost = abs(dot(ds.direction, inter.normal));
 				beta *= f * acost / ds.pdf; // beta propagates cosine, albedo and bsdf value through the path
+
+				if (!isFinite(beta))
+					break;
 
 				spec_current = inter.material.bsdf_number == 1 || inter.material.bsdf_number == 2 || inter.material.bsdf_number == 3;
 				ray = Ray(inter.point + ds.direction*epsilon, ds.direction, inter.material.eta);
@@ -821,6 +917,7 @@ vec3 tracePath(in Ray ray, bool naive, bool lastLight) {
 		vec3 color_tex;
 		if(u_iterations > 0)
 			color_tex = texture2D(u_texture, vec2(gl_FragCoord.x / u_texsize.r, gl_FragCoord.y / u_texsize.g)).rgb; // previous frame
+		res = color_tex;
 		if(isColor(color_total))
 			res = (color_tex * float(u_iterations) + color_total) / (float(u_iterations) + 1.0);
 	} else {
@@ -841,7 +938,7 @@ void main() {
 	uv_swap.x = -v_uv.x + 1.0;
 
 	// Initialize from attr
-	vec3 position = vec3(-15, -0.35, 0);
+	vec3 position = vec3(-15, 0, 0);
 	vec2 rotation = vec2(HALF_PI, 0);
 
 	rotation += delta_r;
@@ -855,7 +952,7 @@ void main() {
 	vec2 cplane = vec2(u_texsize.r,u_texsize.g) / ((u_texsize.r+u_texsize.g)/2.0);
 	Camera camera = makeCameraFromFrontRight(position, front, right, cplane);
 
-	vec3 color;
+	vec3 color = vec3(0.0);
 
 	for(int i = 1 ; i <= SPPPF; ++i) // Make SPPPF samples per pixel per frame
 	{

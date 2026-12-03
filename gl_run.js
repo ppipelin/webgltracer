@@ -433,7 +433,7 @@ function initDefaultScene() {
 		obj_v2: [(8 - 5) * 2, 0, 0],
 		obj_v3: [0, 0, 0],
 		obj_bsdf_number: 1,
-		obj_albedo: [1, 1, 1],
+		obj_albedo: [0.5, 0.5, 1],
 		obj_emissive: [0, 0, 0],
 		obj_eta: 1.0,
 		obj_shininess: 1,
@@ -549,7 +549,7 @@ function initDefaultScene() {
 		/* axis */ glMatrix.vec3.fromValues(0, 0, 1),
 		/* angle */ 0,
 		/* obj_bsdf_number */ 0,
-		/* obj_albedo */ glMatrix.vec3.fromValues(1, 1, 1),
+		/* obj_albedo */ glMatrix.vec3.fromValues(1, 0.2, 1),
 		/* obj_emissive */ glMatrix.vec3.fromValues(0, 0, 0),
 		/* obj_eta */ 1.0,
 		/* obj_shininess */ 0
