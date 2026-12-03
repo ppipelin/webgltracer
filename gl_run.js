@@ -229,10 +229,10 @@ function animate() {
 		const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
 
 		if (status !== gl.FRAMEBUFFER_COMPLETE) {
-		console.error("Framebuffer incomplete:", status.toString(16));
-		console.error("Float color buffer:", !!gl.getExtension("WEBGL_color_buffer_float"));
-		console.error("Float textures:", !!gl.getExtension("OES_texture_float"));
-		return;
+			console.error("Framebuffer incomplete:", status.toString(16));
+			console.error("Float color buffer:", !!gl.getExtension("WEBGL_color_buffer_float"));
+			console.error("Float textures:", !!gl.getExtension("OES_texture_float"));
+			return;
 		}
 
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -754,26 +754,35 @@ function resize(width, height) {
 
 	gl.viewport(0, 0, canvas.width, canvas.height);
 
-	const type = gl.getExtension('OES_texture_float') ? gl.FLOAT : gl.UNSIGNED_BYTE;
+	const floatTextureExtension = gl.getExtension("OES_texture_float");
+	const floatColorBufferExtension = gl.getExtension("WEBGL_color_buffer_float");
 
-	gl.activeTexture(gl.TEXTURE0);
-	gl.bindTexture(gl.TEXTURE_2D, textures[0]);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-	gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, canvas.width, canvas.height, 0, gl.RGB, type, null);
+	const type = floatTextureExtension && floatColorBufferExtension
+		? gl.FLOAT
+		: gl.UNSIGNED_BYTE;
 
-	gl.bindTexture(gl.TEXTURE_2D, textures[1]);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-	gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, canvas.width, canvas.height, 0, gl.RGB, type, null);
+	for (let i = 0; i < 2; i++) {
+		gl.bindTexture(gl.TEXTURE_2D, textures[i]);
+
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+		gl.texImage2D(
+		gl.TEXTURE_2D, 0,
+		gl.RGBA,
+		canvas.width, canvas.height, 0,
+		gl.RGBA, type, null
+		);
+	}
 
 	gl.bindTexture(gl.TEXTURE_2D, null);
-
 	u_iterations = 0;
+
+	console.log("Texture dimensions:", canvas.width, canvas.height);
+	console.log("Framebuffer status:", gl.checkFramebufferStatus(gl.FRAMEBUFFER).toString(16));
+	console.log("WebGL error:", gl.getError());
 }
 
 // INTERACTION
