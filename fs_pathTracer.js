@@ -938,7 +938,7 @@ void main() {
 	uv_swap.x = -v_uv.x + 1.0;
 
 	// Initialize from attr
-	vec3 position = vec3(-15, -0.35, 0);
+	vec3 position = vec3(-15, 0, 0);
 	vec2 rotation = vec2(HALF_PI, 0);
 
 	rotation += delta_r;
