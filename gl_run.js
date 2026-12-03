@@ -89,6 +89,9 @@ function runGL() {
 	document.onmouseup = handleMouseUp;
 	document.onmousemove = handleMouseMove;
 	document.onkeydown = handleKeyDown;
+
+	window.addEventListener("resize", fitCanvasToViewport);
+	fitCanvasToViewport();
 }
 
 ///////////////////////////////////////////////////////////////////////////
@@ -1181,3 +1184,12 @@ const faces = [
 	[7, 8, 64],
 	[8, 1, 57],
 ];
+
+function fitCanvasToViewport() {
+	if (!canvas || !gl) return;
+
+	const cssWidth = Math.min(window.innerWidth - 24, 512);
+	const cssHeight = cssWidth;
+	canvas.style.width = cssWidth + "px";
+	canvas.style.height = cssHeight + "px";
+}
