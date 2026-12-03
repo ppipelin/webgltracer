@@ -38,7 +38,7 @@ let u_keyboardLocation;
 // Width and height must be pow(2,n)
 let attw = 1024; // width
 let atth = 2; // height
-let attributes = new Uint8Array(attw * atth * 4);
+let attributes = new Uint8Array(attw * atth * 3);
 
 // Render shader
 let renderProgram;
@@ -129,7 +129,7 @@ function initBuffers() {
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, canvas.width, canvas.height, 0, gl.RGBA, type, null);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, canvas.width, canvas.height, 0, gl.RGB, type, null);
 	}
 	gl.bindTexture(gl.TEXTURE_2D, null);
 }
@@ -212,7 +212,7 @@ function animate() {
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, attw, atth, 0, gl.RGBA, gl.UNSIGNED_BYTE, attributes);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, attw, atth, 0, gl.RGB, gl.UNSIGNED_BYTE, attributes);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 
 		gl.uniform1i(u_attrtextureLocation, 1);
