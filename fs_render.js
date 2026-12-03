@@ -37,7 +37,7 @@ vec3 LinearToGamma(vec3 linRGB){
 // https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/
 vec3 ACESFilmicToneMapping(vec3 col){
 	vec3 curr = Uncharted2Tonemap(col);
-	const float ExposureBias = 2.0;
+	const float ExposureBias = 5.0;
 	curr *= ExposureBias;
 	curr /= Uncharted2Tonemap(vec3(W));
 	return LinearToGamma(curr);
@@ -47,7 +47,7 @@ void main(void)
 {
 	gl_FragColor = texture2D(u_texture, v_texCoord);
 
-	gl_FragColor.rgb = ExposureCorrect(gl_FragColor.rgb, 2.1, -0.8);
+	gl_FragColor.rgb = ExposureCorrect(gl_FragColor.rgb, 2.0, -0.8);
 	gl_FragColor.rgb = ACESFilmicToneMapping(gl_FragColor.rgb);
 }
 `;
