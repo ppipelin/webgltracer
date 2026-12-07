@@ -60,6 +60,8 @@ let vertexArray;
 let accumulationInternalFormat;
 let accumulationFormat;
 let accumulationType;
+let canvasFitScheduled = false;
+let lastViewportWidth;
 
 ///////////////////////////////////////////////////////////////////////////
 
@@ -81,8 +83,10 @@ function runGL() {
 	initDefaultScene();
 	// initObjScene();
 
-	window.addEventListener("resize", fitCanvasToViewport);
+	lastViewportWidth = window.innerWidth;
+	window.addEventListener("resize", handleViewportResize);
 	fitCanvasToViewport();
+	scheduleCanvasFit();
 
 	animate();
 
@@ -1189,11 +1193,30 @@ function fitCanvasToViewport() {
 	if (!canvas || !gl) return;
 
 	const cssWidth = Math.min(window.innerWidth - 24, 512);
+	const cssHeight = cssWidth;
+	if (canvas.width === cssWidth && canvas.height === cssHeight) return;
 
 	console.log("Resizing from " + canvas.width + "x" + canvas.height + " to " + window.innerWidth + "x" + window.innerHeight);
 
-	const cssHeight = cssWidth;
 	resize(cssWidth, cssHeight);
 
 	console.log("Resized canvas to " + canvas.width + "x" + canvas.height);
+}
+
+function scheduleCanvasFit() {
+	if (canvasFitScheduled) return;
+
+	canvasFitScheduled = true;
+	requestAnimationFrame(() => {
+		canvasFitScheduled = false;
+		fitCanvasToViewport();
+	});
+}
+
+function handleViewportResize() {
+	const viewportWidth = window.innerWidth;
+	if (viewportWidth === lastViewportWidth) return;
+
+	lastViewportWidth = viewportWidth;
+	scheduleCanvasFit();
 }
