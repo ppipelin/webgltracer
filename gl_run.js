@@ -81,6 +81,9 @@ function runGL() {
 	initDefaultScene();
 	// initObjScene();
 
+	window.addEventListener("resize", fitCanvasToViewport);
+	fitCanvasToViewport();
+
 	animate();
 
 	//register
@@ -90,8 +93,6 @@ function runGL() {
 	document.onmousemove = handleMouseMove;
 	document.onkeydown = handleKeyDown;
 
-	window.addEventListener("resize", fitCanvasToViewport);
-	fitCanvasToViewport();
 }
 
 ///////////////////////////////////////////////////////////////////////////
@@ -1190,6 +1191,5 @@ function fitCanvasToViewport() {
 
 	const cssWidth = Math.min(window.innerWidth - 24, 512);
 	const cssHeight = cssWidth;
-	canvas.style.width = cssWidth + "px";
-	canvas.style.height = cssHeight + "px";
+	resize(cssWidth, cssHeight);
 }
