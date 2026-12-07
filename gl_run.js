@@ -83,7 +83,6 @@ function runGL() {
 	// initObjScene();
 
 	lastViewportWidth = document.documentElement.clientWidth;
-	window.addEventListener("resize", handleViewportResize);
 	fitCanvasToViewport();
 	requestAnimationFrame(fitCanvasToViewport);
 
@@ -1199,10 +1198,3 @@ function fitCanvasToViewport() {
 	resize(cssWidth, cssHeight);
 }
 
-function handleViewportResize() {
-	const viewportWidth = document.documentElement.clientWidth;
-	if (viewportWidth === lastViewportWidth) return;
-
-	lastViewportWidth = viewportWidth;
-	fitCanvasToViewport();
-}
