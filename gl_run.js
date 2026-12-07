@@ -1197,4 +1197,3 @@ function fitCanvasToViewport() {
 
 	resize(cssWidth, cssHeight);
 }
-
