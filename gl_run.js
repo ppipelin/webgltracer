@@ -88,7 +88,6 @@ function runGL() {
 
 	//register
 	canvas.onmousedown = handleMouseDown;
-	// canvas.oncontextmenu = function (ev) { return false; };
 	document.onmouseup = handleMouseUp;
 	document.onmousemove = handleMouseMove;
 	document.onkeydown = handleKeyDown;
@@ -1190,6 +1189,11 @@ function fitCanvasToViewport() {
 	if (!canvas || !gl) return;
 
 	const cssWidth = Math.min(window.innerWidth - 24, 512);
+
+	console.log("Resizing from " + canvas.width + "x" + canvas.height + " to " + window.innerWidth + "x" + window.innerHeight);
+
 	const cssHeight = cssWidth;
 	resize(cssWidth, cssHeight);
+
+	console.log("Resized canvas to " + canvas.width + "x" + canvas.height);
 }
