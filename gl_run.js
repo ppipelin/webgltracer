@@ -82,7 +82,7 @@ function runGL() {
 	initDefaultScene();
 	// initObjScene();
 
-	lastViewportWidth = window.innerWidth;
+	lastViewportWidth = document.documentElement.clientWidth;
 	window.addEventListener("resize", handleViewportResize);
 	fitCanvasToViewport();
 	requestAnimationFrame(fitCanvasToViewport);
@@ -1192,7 +1192,7 @@ const faces = [
 function fitCanvasToViewport() {
 	if (!canvas || !gl) return;
 
-	const cssWidth = Math.min(window.innerWidth - 24, 512);
+	const cssWidth = Math.min(document.documentElement.clientWidth - 24, 512);
 	const cssHeight = cssWidth;
 	if (canvas.width === cssWidth && canvas.height === cssHeight) return;
 
@@ -1200,7 +1200,7 @@ function fitCanvasToViewport() {
 }
 
 function handleViewportResize() {
-	const viewportWidth = window.innerWidth;
+	const viewportWidth = document.documentElement.clientWidth;
 	if (viewportWidth === lastViewportWidth) return;
 
 	lastViewportWidth = viewportWidth;
